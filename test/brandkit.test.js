@@ -67,15 +67,15 @@ test('pages stay inside the sheet with long, empty and Cyrillic text', () => {
 test('file names are plain ASCII', () => { for (const [a, b] of [['Кава Львів', 'kava-lviv'], ['Їжак і Ґава', 'yizhak-i-gava'], ['Згурський', 'zghurskyi'], ['Söhne & Café', 'sohne-cafe'], ['漢字', 'brand'], ['../../x', 'x']]) assert.equal(M.slug(a), b); });
 test('missing characters are detected', () => { assert.deepEqual(B.fonts.missing('inter', 'Aї漢 €₴'), ['漢']); });
 
-test('PDF: page count, embedded fonts and searchable Ukrainian text', { skip: !has('pdftotext') && 'poppler is not installed' }, () => {
-  const b = M.defaults(); b.name = 'Їжак і Ґава'; b.book.pages[3].on = false; const f = path.join(os.tmpdir(), `brandkit-${process.pid}.pdf`);
+test('PDF: page count, embedded fonts and searchable Ukrainian text', { skip: !['pdftotext', 'pdfinfo', 'pdffonts'].every(has) && 'poppler is not installed' }, () => {
+  const b = M.defaults(); b.name = 'Їжак і Ґава'; b.book.pages[3].on = false; const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brandkit-')), 'x.pdf');
   try {
     fs.writeFileSync(f, Buffer.from(B.book.pdf(b, jsPDF))); const run = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     assert.match(run('pdfinfo', f), /Pages:\s+10\n/); assert.match(run('pdfinfo', f), /Page size:\s+842 x 595/); assert.match(run('pdftotext', f, '-'), /Їжак і Ґава[\s\S]*АБВГҐДЕЄЖЗИІЇЙ/);
     const fonts = run('pdffonts', f).split('\n').slice(2).filter((l) => /inter|manrope/i.test(l)); assert.ok(fonts.length >= 3 && fonts.every((l) => / yes /.test(l)), fonts.join('\n'));
-  } finally { fs.rmSync(f, { force: true }); }
+  } finally { fs.rmSync(path.dirname(f), { recursive: true, force: true }); }
 });
 test('ZIP opens in unzip and holds every file', { skip: !has('unzip') && 'unzip is not installed' }, async () => {
-  const files = B.book.files({ ...M.defaults(), name: 'Їжак' }, jsPDF), f = path.join(os.tmpdir(), `brandkit-${process.pid}.zip`);
-  try { fs.writeFileSync(f, Buffer.from(await B.zip(files).arrayBuffer())); assert.match(execFileSync('unzip', ['-t', f], { encoding: 'utf8' }), /No errors/); assert.equal(files.length, 5 + 12 + 11); assert.equal(new Set(files.map((x) => x[0])).size, files.length); } finally { fs.rmSync(f, { force: true }); }
+  const files = B.book.files({ ...M.defaults(), name: 'Їжак' }, jsPDF), f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brandkit-')), 'x.zip');
+  try { fs.writeFileSync(f, Buffer.from(await B.zip(files).arrayBuffer())); assert.match(execFileSync('unzip', ['-t', f], { encoding: 'utf8' }), /No errors/); assert.equal(files.length, 5 + 12 + 11); assert.equal(new Set(files.map((x) => x[0])).size, files.length); } finally { fs.rmSync(path.dirname(f), { recursive: true, force: true }); }
 });

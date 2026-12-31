@@ -48,7 +48,7 @@
     let d; try { d = JSON.parse(json); } catch { throw new Error('This file is not valid JSON'); }
     if (d && d.format === 'brandkit') { if (d.version > 2) throw new Error('This project was saved by a newer version of BrandKit Studio'); return normalise(d); }
     if (d && d.colors && typeof d.colors.primary === 'string' && typeof d.font === 'string') {
-      const f = /georgia|serif$/i.test(d.font) && !/sans/i.test(d.font) ? 'literata' : /mono/i.test(d.font) ? 'jetbrainsmono' : 'inter';
+      const f = /georgia|(?:serif$)/i.test(d.font) && !/sans/i.test(d.font) ? 'literata' : /mono/i.test(d.font) ? 'jetbrainsmono' : 'inter';
       return normalise({ ...d, type: { heading: f, body: f } });
     }
     throw new Error('This is not a BrandKit project file');
