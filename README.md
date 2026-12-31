@@ -1,12 +1,14 @@
 # BrandKit Studio
 
+[![CI](https://github.com/Kristikus18/brandkit-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Kristikus18/brandkit-studio/actions/workflows/ci.yml)
+
 Choose colours and typefaces, build a simple logo, and export a brand book as PDF, logos as SVG and design tokens for code. Everything runs in the browser and works offline.
 
 ![Editor with the brand book preview](docs/editor.png)
 
 ## Start
 
-Download the project and open `index.html`. There is nothing to install.
+Download the [latest release](https://github.com/Kristikus18/brandkit-studio/releases) or clone the repository, then open `index.html`. There is nothing to install.
 
 ## What it does
 
@@ -46,5 +48,7 @@ Files are plain scripts, not modules, because browsers block modules on `file://
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Ideas for next steps: SVG logo import with sanitising, additional brand colours, dark theme tokens, tagged PDF.
+
+See also [NEXORA AI and WebAudit Studio](https://github.com/Kristikus18/nexora-ai-webaudit-studio-brandkit-studio), two tools by the same maintainer. This project is developed with the help of AI coding tools.
 
 [MIT](LICENSE). Bundled libraries are MIT licensed. Typefaces use the SIL Open Font License; the licence files are in `fonts/`.

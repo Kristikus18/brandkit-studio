@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 (2026-12-31)
 
 ### Added
 - Brand book editor with eleven pages
