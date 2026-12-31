@@ -25,7 +25,8 @@
   const svgNode = (markup) => document.importNode(new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement, true);
 
   function drawSheets(b) {
-    const pages = B.book.pages(b), box = $('sheets');
+    const pages = B.book.pages(b), box = $('sheets'), cut = pages.filter((p) => p.cut).map((p) => p.title);
+    $('cut').hidden = !cut.length; $('cut').textContent = cut.length ? `Too much text to fit. It ends with … on: ${cut.join(', ')}` : '';
     while (box.children.length > pages.length) box.lastChild.remove();
     pages.forEach((p, i) => {
       const markup = B.book.svg(p); let sheet = box.children[i];

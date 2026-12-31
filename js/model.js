@@ -27,15 +27,17 @@
   const num = (v, lo, hi, fallback) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
   const str = (v, max, fallback) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, max) : fallback);
 
+  const oneLine = (v, max, fallback) => str(v, max, fallback).replace(/\n/g, ' ');
+
   /** Turns any object into a valid document. Unknown and unsafe values fall back to defaults. */
   function normalise(input) {
     const d = defaults(), i = input && typeof input === 'object' ? input : {}, t = i.type || {}, m = i.mark || {}, k = i.book || {};
-    const out = { ...d, name: str(i.name, TEXT.name, d.name), tagline: str(i.tagline, TEXT.tagline, d.tagline), harmony: pick(i.harmony, B.color.HARMONIES, d.harmony) };
+    const out = { ...d, name: oneLine(i.name, TEXT.name, d.name), tagline: oneLine(i.tagline, TEXT.tagline, d.tagline), harmony: pick(i.harmony, B.color.HARMONIES, d.harmony) };
     out.colors = Object.fromEntries(Object.keys(ROLES).map((r) => [r, B.color.parse((i.colors || {})[r]) || d.colors[r]]));
     out.locks = Array.isArray(i.locks) ? Object.keys(ROLES).filter((r) => i.locks.includes(r)) : [];
     out.type = { heading: pick(t.heading, FONTS, d.type.heading), body: pick(t.body, FONTS, d.type.body), headingWeight: t.headingWeight === 400 ? 400 : 700, base: num(t.base, 12, 24, 16), ratio: Number(pick(String(t.ratio), RATIOS, 1.25)), lineHeight: num(t.lineHeight, 1.2, 2, 1.5) };
     out.space = num(i.space, 2, 12, 4); out.radius = num(i.radius, 0, 40, 8);
-    out.mark = { shape: pick(m.shape, MARKS, d.mark.shape), letters: str(m.letters, 3, d.mark.letters) };
+    out.mark = { shape: pick(m.shape, MARKS, d.mark.shape), letters: oneLine(m.letters, 3, d.mark.letters) };
     out.book = Object.fromEntries(['story', 'voice', 'logoNote', 'dos', 'donts'].map((key) => [key, str(k[key], TEXT[key], d.book[key])]));
     const seen = new Set(), pages = [];
     for (const p of Array.isArray(k.pages) ? k.pages : []) if (p && Object.hasOwn(PAGES, p.id) && !seen.has(p.id)) { seen.add(p.id); pages.push({ id: p.id, on: p.on !== false }); }

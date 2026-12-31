@@ -28,6 +28,10 @@ const ROOT = path.join(__dirname, '..'), shots = process.argv.includes('--shots'
       await page.fill('#h-primary', '#e3a857'); await page.waitForSelector('[aria-label="Fix Primary on Surface"]'); await page.click('[aria-label="Fix Primary on Surface"]'); await page.waitForSelector('[aria-label="Fix Primary on Surface"]', { state: 'detached' });
       await page.fill('#h-accent', '#123456'); await page.check('#l-accent'); await page.selectOption('#harmony', 'triadic'); await page.waitForTimeout(150); assert.equal(await page.inputValue('#h-accent'), '#123456');
     });
+    await step('text that does not fit is reported', async () => {
+      await page.click('#tab-book'); const id = await page.evaluate(() => document.querySelector('[data-path="book.dos"]').id), old = await page.inputValue('#' + id);
+      await page.fill('#' + id, 'x\n'.repeat(300)); await page.waitForSelector('#cut:not([hidden])'); assert.match(await page.innerText('#cut'), /Do and don/); await axe('cut'); await page.fill('#' + id, old); await page.waitForSelector('#cut', { state: 'hidden' });
+    });
     await step('type settings and number limits', async () => { await page.click('#tab-type'); await page.selectOption('#heading', 'unbounded'); await page.fill('#base', '99'); assert.equal(await page.getAttribute('#base', 'aria-invalid'), 'true'); await page.fill('#base', '18'); await page.waitForTimeout(400); });
     await step('pages can be moved and hidden', async () => { await page.click('#tab-book'); await page.click('[aria-label="Move Logo up"]'); await page.waitForFunction(() => document.querySelectorAll('#sheets title')[1].textContent.endsWith('Logo')); await page.uncheck('#pages li:nth-child(4) input'); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 10); });
     let project;

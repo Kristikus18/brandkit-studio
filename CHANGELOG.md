@@ -16,6 +16,9 @@
 - Token JSON follows the W3C format. Files from 0.1 can be opened
 
 ### Fixed
+- Long texts and large spacing no longer overlap on the pages Spacing and corners, Story and voice, Colours and Type scale. Text that cannot fit ends with an ellipsis, and the editor names the page
+- A line break in the name or tagline of a project file made PDF and SVG differ
+- Very long words without spaces froze the editor
 - A grey primary colour produced a coloured palette
 - With the complementary harmony, secondary and accent had the same hue
 - Typefaces depended on the fonts installed on each computer

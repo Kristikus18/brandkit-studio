@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { B, jsPDF, ready } = require('./load.js');
+const { problems, extremes, inkBox, hit, inside } = require('./overlap.js');
 const C = B.color, M = B.model;
 const has = (cmd) => !spawnSync(cmd, ['-v']).error;
 test.before(() => ready);
@@ -78,4 +79,28 @@ test('PDF: page count, embedded fonts and searchable Ukrainian text', { skip: ![
 test('ZIP opens in unzip and holds every file', { skip: !has('unzip') && 'unzip is not installed' }, async () => {
   const files = B.book.files({ ...M.defaults(), name: 'Їжак' }, jsPDF), f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brandkit-')), 'x.zip');
   try { fs.writeFileSync(f, Buffer.from(await B.zip(files).arrayBuffer())); assert.match(execFileSync('unzip', ['-t', f], { encoding: 'utf8' }), /No errors/); assert.equal(files.length, 5 + 12 + 11); assert.equal(new Set(files.map((x) => x[0])).size, files.length); } finally { fs.rmSync(path.dirname(f), { recursive: true, force: true }); }
+});
+
+test('nothing overlaps on any page, with every text at its limit and every range at its ends', () => {
+  for (const [name, brand] of extremes()) for (const page of B.book.pages(brand)) assert.deepEqual(problems(page), [], name);
+});
+test('no drawn text contains a line break, which PDF and SVG would treat differently', () => { for (const [name, brand] of extremes()) for (const p of B.book.pages(brand)) for (const o of p.ops) assert.ok(o.t !== 'text' || !/\n/.test(o.text), `${name}: ${p.id}`); });
+test('the overlap check itself finds collisions', () => {
+  const page = B.book.pages(M.defaults()).find((p) => p.id === 'layout'); page.text('On top of the button', 500, 480, 13); assert.ok(problems(page).length);
+});
+test('layout sample stays inside its card at every spacing', () => {
+  for (const [name, brand] of extremes()) {
+    const page = B.book.pages(brand).find((p) => p.id === 'layout'), boxes = page.ops.map((o) => ({ ...inkBox(o), o })), at = boxes.findIndex((b) => b.label === '"In use"');
+    const [card, picture, ...rest] = boxes.slice(at + 1), button = rest.find((b) => b.o.t === 'path');
+    assert.equal(card.h, 366); for (const b of [picture, ...rest]) assert.ok(inside(b, card), `${name}: ${b.label}`);
+    assert.ok(!hit(picture, button), name); assert.ok(picture.h >= 60, name);
+  }
+});
+test('cut text is reported, shortened samples are not', () => {
+  const cut = (book) => B.book.pages(M.normalise({ ...M.defaults(), book: { ...M.defaults().book, ...book } })).filter((p) => p.cut).map((p) => p.id);
+  assert.deepEqual(cut({}), []); assert.deepEqual(cut({ story: 'Ordinary words. '.repeat(56) }), []); assert.deepEqual(cut({ dos: 'x\n'.repeat(300) }), ['rules']);
+});
+test('text without spaces wraps quickly and completely', () => {
+  const word = 'WiЩ1'.repeat(225), t = performance.now(), lines = B.fonts.wrap('unbounded', 700, word, 6, 300);
+  assert.equal(lines.join(''), word); assert.ok(lines.every((l) => B.fonts.width('unbounded', 700, l, 6) <= 300)); assert.ok(performance.now() - t < 2000);
 });

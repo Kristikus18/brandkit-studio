@@ -5,11 +5,12 @@
 (function (B) {
   'use strict';
   const W = 842, H = 595, M = 48; // A4 landscape in points
+  const BESIDE = W - 2 * M - 350; // space to the right of the page heading
   const C = B.color;
 
   class Page {
     constructor(brand, id, bg) {
-      this.brand = brand; this.id = id; this.title = B.model.PAGES[id]; this.ops = []; this.bg = bg;
+      this.brand = brand; this.id = id; this.title = B.model.PAGES[id]; this.ops = []; this.bg = bg; this.cut = false;
       this.ink = bg === brand.colors.surface ? C.fix(brand.colors.text, bg, 7) || C.on(bg) : C.on(bg);
       this.box(0, 0, W, H, bg);
     }
@@ -25,16 +26,23 @@
     line(text, x, y, size, max, o = {}) {
       const font = o.heading ? this.brand.type.heading : this.brand.type.body, weight = o.weight || (o.heading ? this.brand.type.headingWeight : 400);
       const fit = (t) => (size * max) / (B.fonts.width(font, weight, t, size) || 1), least = Math.min(size, 6);
-      if (fit(text) < least) { let n = text.length; while (n > 1 && fit(text.slice(0, n) + '…') < least) n--; text = text.slice(0, n) + '…'; }
+      if (fit(text) < least) { let n = text.length; while (n > 1 && fit(text.slice(0, n) + '…') < least) n--; text = text.slice(0, n) + '…'; if (!o.sample) this.cut = true; }
       const s = Math.min(size, fit(text));
       this.text(text, x, y, s, o); return s;
     }
-    /** Wrapped text. Shrinks to stay above `bottom`. Returns the next baseline. */
+    /** Wrapped text whose last baseline stays above `bottom`: it shrinks to o.min (6 pt), then ends with an ellipsis. Returns the next baseline. */
     para(text, x, y, size, max, bottom, o = {}) {
       const font = o.heading ? this.brand.type.heading : this.brand.type.body, weight = o.weight || (o.heading ? this.brand.type.headingWeight : 400);
       const leading = o.leading || (o.heading ? 1.15 : this.brand.type.lineHeight);
+      const min = Math.min(size, o.min || 6);
       let s = size, lines = B.fonts.wrap(font, weight, text, s, max);
-      while (y + (lines.length - 1) * s * leading > bottom && s > 6) { s *= 0.94; lines = B.fonts.wrap(font, weight, text, s, max); }
+      while (y + (lines.length - 1) * s * leading > bottom && s > min) { s = Math.max(min, s * 0.94); lines = B.fonts.wrap(font, weight, text, s, max); }
+      const room = Math.max(1, Math.floor((bottom - y) / (s * leading) + 1.001));
+      if (lines.length > room) {
+        lines = lines.slice(0, room); let last = lines[room - 1].replace(/[\s.,;:]+$/, '');
+        while (last && B.fonts.width(font, weight, last + '…', s) > max) last = last.slice(0, -1);
+        lines[room - 1] = last + '…'; if (!o.sample) this.cut = true;
+      }
       lines.forEach((l, i) => this.text(l, x, y + i * s * leading, s, o));
       return y + lines.length * s * leading;
     }
@@ -47,6 +55,12 @@
     heading() { this.line(this.title, M, M + 26, 30, 330, { heading: true }); }
   }
 
+  /** Spreads list items over `room` points. Items that would get less than `least` points are replaced by an ellipsis. */
+  function spread(page, items, room, most, least) {
+    const n = Math.floor(room / least);
+    if (items.length > n) { items = items.slice(0, n - 1).concat('…'); page.cut = true; }
+    return { items, gap: Math.min(most, room / Math.max(1, items.length)) };
+  }
   const list = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   const rgbText = (hex) => C.rgb(hex).map((v) => Math.round(v * 255)).join(' ');
 
@@ -65,13 +79,12 @@
     story(b) {
       const p = new Page(b, 'story', b.colors.surface); p.heading();
       p.para(b.book.story, M, 150, 23, 420, H - M, { leading: 1.45 });
-      const items = list(b.book.voice); let y = 150;
+      let y = 150; const { items, gap } = spread(p, list(b.book.voice), H - M - y - 30, 82, 30), k = Math.min(1, gap / 62);
       if (items.length) p.text('How we speak', 540, y, 13, { weight: 700 });
       y += 30;
-      const gap = Math.min(82, (H - M - y) / Math.max(1, items.length));
       for (const item of items) {
         const [head, ...rest] = item.split(':');
-        if (rest.length) { p.line(head, 540, y, 19, W - M - 540, { heading: true }); p.para(rest.join(':').trim(), 540, y + 20, 12.5, W - M - 540, y + gap - 14); } else p.para(item, 540, y, 15, W - M - 540, y + gap - 14);
+        if (rest.length) { p.line(head, 540, y, 19 * k, W - M - 540, { heading: true }); p.para(rest.join(':').trim(), 540, y + 20 * k, 12.5 * k, W - M - 540, y + gap - 22 * k); } else p.para(item, 540, y, 15 * k, W - M - 540, y + gap - 22 * k);
         y += gap;
       }
       return p;
@@ -114,7 +127,7 @@
         p.line(hex.toUpperCase(), x + 14, H - 62, 12.5, w - 24, { weight: 700, fill }); p.line('RGB ' + rgbText(hex), x + 14, H - 44, 11, w - 24, { fill });
         x += w;
       }
-      p.text('Widths show how much of each colour to use. Ask the printer to match CMYK or spot colours from a proof.', W - M, M + 24, 9.5, { align: 'right' });
+      p.line('Widths show how much of each colour to use. Ask the printer to match CMYK or spot colours from a proof.', W - M, M + 24, 9.5, BESIDE, { align: 'right' });
       return p;
     },
     scales(b) {
@@ -159,10 +172,10 @@
       const p = new Page(b, 'scale', b.colors.surface); p.heading();
       const sizes = B.model.typeScale(b), sum = sizes.reduce((a, s) => a + s.px + 16, 0), k = Math.min(1, 425 / sum); let y = 108;
       for (const s of sizes) {
-        y += (s.px + 16) * k; p.text(s.label, M, y, 11.5, { weight: 700 }); p.text(`${s.px} px, line ${s.lineHeight}`, M + 78, y, 11.5);
-        p.line(b.tagline || b.name || 'Sample', 240, y, Math.max(6, s.px * k), W - M - 240, { heading: s.heading });
+        y += (s.px + 16) * k; p.line(s.label, M, y, 11.5, 70, { weight: 700 }); p.line(`${s.px} px, line ${s.lineHeight}`, M + 78, y, 11.5, 106);
+        p.line(b.tagline || b.name || 'Sample', 240, y, Math.max(6, s.px * k), W - M - 240, { heading: s.heading, sample: true });
       }
-      p.text(`${b.type.base} px base, ratio ${b.type.ratio} (${B.model.RATIOS[b.type.ratio].toLowerCase()})${k < 1 ? `, shown at ${Math.round(k * 100)}%` : ''}`, W - M, M + 24, 11, { align: 'right' }); return p;
+      p.line(`${b.type.base} px base, ratio ${b.type.ratio} (${B.model.RATIOS[b.type.ratio].toLowerCase()})${k < 1 ? `, shown at ${Math.round(k * 100)}%` : ''}`, W - M, M + 24, 11, BESIDE, { align: 'right' }); return p;
     },
     layout(b) {
       const p = new Page(b, 'layout', b.colors.surface); p.heading();
@@ -170,15 +183,21 @@
       B.model.spacing(b).forEach((s, i) => { p.text(`space-${s.id}`, M, 160 + i * 25, 11.5); p.text(`${s.px} px`, M + 74, 160 + i * 25, 11.5); p.box(M + 130, 149 + i * 25, s.px, 14, b.colors.primary); });
       p.text('Corners', M, 400, 14, { weight: 700 });
       B.model.radii(b).forEach((r, i) => { p.box(M + i * 118, 416, 96, 96, b.colors.secondary, r.px); p.text(`${r.id}, ${r.px} px`, M + i * 118, 532, 11.5); });
-      const x = 470, w = W - M - x, card = C.contrast(b.colors.surface, '#ffffff') < 1.02 ? '#f2f2f2' : '#ffffff', s = b.space, ink = C.fix(b.colors.text, card, 7) || C.on(card);
-      p.text('In use', x, 130, 14, { weight: 700 }); p.box(x, 146, w, 366, card, b.radius * 2); p.box(x + 4 * s, 146 + 4 * s, w - 8 * s, 120, b.colors.accent, b.radius);
-      const top = 146 + 4 * s + 120 + 6 * s + 14; p.para(b.tagline || b.name || ' ', x + 4 * s, top, 24, w - 8 * s, top + 40, { heading: true, fill: ink });
-      p.para(b.book.story, x + 4 * s, top + 70, 11.5, w - 8 * s, top + 118, { fill: ink });
-      p.box(x + 4 * s, 512 - 4 * s - 36, 132, 36, b.colors.primary, b.radius); p.text('Get in touch', x + 4 * s + 66, 512 - 4 * s - 13.5, 13, { align: 'center', weight: 700, fill: C.on(b.colors.primary) }); return p;
+      // The card is filled from both ends: picture from the top, button from the bottom, texts share what is left.
+      const x = 470, top = 146, w = W - M - x, h = 366, pad = 4 * b.space, gap = Math.min(6 * b.space, 24), button = 36;
+      const card = C.contrast(b.colors.surface, '#ffffff') < 1.02 ? '#f2f2f2' : '#ffffff', ink = C.fix(b.colors.text, card, 7) || C.on(card);
+      const inner = w - 2 * pad, foot = top + h - pad - button, picture = Math.min(120, (foot - top - pad - 2 * gap) * 0.48);
+      const from = top + pad + picture + gap, half = from + (foot - gap - from) * 0.45;
+      p.text('In use', x, 130, 14, { weight: 700 });
+      p.box(x, top, w, h, card, Math.min(b.radius * 2, pad + Math.min(b.radius, button / 2))); // never rounder than its contents allow
+      p.box(x + pad, top + pad, inner, picture, b.colors.accent, b.radius);
+      p.para(b.tagline || b.name || ' ', x + pad, from + 18, 24, inner, half - 4, { heading: true, fill: ink, min: 9, sample: true });
+      p.para(b.book.story, x + pad, half + 14, 11.5, inner, foot - gap, { fill: ink, min: 9, sample: true });
+      p.box(x + pad, foot, 132, button, b.colors.primary, b.radius); p.line('Get in touch', x + pad + 66, foot + 22.5, 13, 112, { align: 'center', weight: 700, fill: C.on(b.colors.primary) }); return p;
     },
     rules(b) {
       const p = new Page(b, 'rules', b.colors.surface); p.heading();
-      const col = (x, title, items, bg) => { const w = (W - 2 * M - 20) / 2, fill = C.on(bg); p.box(x, 110, w, H - 110 - M, bg); p.text(title, x + 24, 156, 26, { heading: true, fill }); const gap = Math.min(76, 330 / Math.max(1, items.length)); items.forEach((t, i) => p.para(t, x + 24, 200 + i * gap, 16, w - 48, 200 + (i + 1) * gap - 18, { fill })); };
+      const col = (x, title, items, bg) => { const w = (W - 2 * M - 20) / 2, fill = C.on(bg); p.box(x, 110, w, H - 110 - M, bg); p.text(title, x + 24, 156, 26, { heading: true, fill }); const { items: shown, gap } = spread(p, items, 330, 76, 16), k = Math.min(1, gap / 26); shown.forEach((t, i) => p.para(t, x + 24, 200 + i * gap, 16 * k, w - 48, 200 + (i + 1) * gap - 20 * k, { fill })); };
       col(M, 'Do', list(b.book.dos), b.colors.primary); col(M + (W - 2 * M - 20) / 2 + 20, 'Don’t', list(b.book.donts), b.colors.text); return p;
     },
   };
