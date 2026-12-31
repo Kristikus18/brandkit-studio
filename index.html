@@ -1,7 +1,84 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BrandKit Studio</title><link rel="stylesheet" href="theme.css"><style>:root{--bg:#f7f2eb;--surface:#fffdf9;--ink:#25201b;--muted:#776d64;--border:#e6d9cd;--accent:#3f2b25;--button:white;--good:#20683e;--bad:#aa4033}.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:16px 0}.swatch{height:100px;border-radius:10px;display:grid;place-items:end center;padding:8px;font-size:11px;font-weight:650}.preview{min-height:220px;border-radius:16px;padding:25px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}.preview strong{font-size:38px;letter-spacing:-1px;line-height:1.1}.preview p{font-size:16px;margin:10px 0 0}input[type=color]{height:48px;padding:5px}.ratio{font-size:29px;font-weight:750;margin:12px 0}.checkline{display:flex;justify-content:space-between;border-top:1px solid var(--border);padding:9px 0;gap:8px}</style>
-<main><header><b>brandkit<span style="color:#a46e54">.</span></b><span class="chip">Design system builder</span></header><h1>Make a brand feel like itself.</h1><p class="muted">Generate a small palette, test contrast and export reusable design tokens.</p><div class="layout"><section class="panel"><h2>Brand controls</h2><label for="name">Brand name</label><input id="name" value="Forma Studio"><label for="tag">Tagline</label><input id="tag" value="Design with intention."><label for="base">Primary color</label><input id="base" type="color" value="#a46e54"><label for="scheme">Harmony</label><select id="scheme"><option value="analogous">Analogous</option><option value="complementary">Complementary</option><option value="mono">Monochromatic</option></select><label for="font">Typography</label><select id="font"><option value="system-ui, sans-serif">Modern sans-serif</option><option value="Georgia, serif">Editorial serif</option><option value="monospace">Monospace</option></select><label for="foreground">Contrast foreground</label><input id="foreground" type="color" value="#25201b"><label for="background">Contrast background</label><input id="background" type="color" value="#fffdf9"><div class="actions"><button id="json">Export tokens</button><button class="secondary" id="css">Export CSS</button></div></section><section class="panel"><h2>Brand preview</h2><div class="preview" id="preview"><strong id="wordmark"></strong><p id="tagline"></p></div><div class="swatches" id="palette"></div><h2>Contrast checker</h2><div class="ratio" id="ratio"></div><div id="criteria"></div></section></div><footer>Contrast checks cover WCAG text contrast thresholds only; they do not establish full accessibility compliance.</footer></main>
-<script>
-const $=id=>document.getElementById(id);let palette=[];function rgb(h){return h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255)}function rgbhsl(h){let [r,g,b]=rgb(h),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2,s=d?d/(1-Math.abs(2*l-1)):0,hh=!d?0:max===r?60*((g-b)/d%6):max===g?60*((b-r)/d+2):60*((r-g)/d+4);return [(hh+360)%360,s,l]}function hex(h,s,l){h=(h%360+360)%360;let c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(h/60%2-1)),m=l-c/2,v=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return '#'+v.map(z=>Math.round((z+m)*255).toString(16).padStart(2,'0')).join('')}function lum(h){return rgb(h).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)}function contrast(a,b){let v=[lum(a),lum(b)].sort((a,b)=>a-b);return (v[1]+.05)/(v[0]+.05)}
-function update(){let [h,s,l]=rgbhsl($('base').value),v=$('scheme').value,offset=v==='complementary'?180:v==='analogous'?35:0;palette=[$('base').value,hex(h+offset,Math.max(.15,s),v==='mono'?.28:.4),hex(h-offset,Math.max(.12,s*.7),.68),hex(h,s*.22,.94),hex(h,s*.35,.14)];$('preview').style.background=palette[3];$('preview').style.color=palette[4];$('preview').style.fontFamily=$('font').value;$('wordmark').textContent=$('name').value;$('tagline').textContent=$('tag').value;$('palette').replaceChildren();for(const color of palette){const e=document.createElement('div');e.className='swatch';e.style.background=color;e.style.color=contrast(color,'#ffffff')>=contrast(color,'#000000')?'#fff':'#000';e.textContent=color.toUpperCase();$('palette').append(e)}let r=contrast($('foreground').value,$('background').value);$('ratio').textContent=r.toFixed(2)+':1';$('criteria').replaceChildren();for(const [name,n] of [['AA normal text',4.5],['AA large text',3],['AAA normal text',7],['AAA large text',4.5]]){let e=document.createElement('div');e.className='checkline';let a=document.createElement('span');a.textContent=name;let b=document.createElement('strong');b.className=r>=n?'good':'bad';b.textContent=r>=n?'Pass':'Fail';e.append(a,b);$('criteria').append(e)}}
-document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',update));function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}$('json').onclick=()=>download('brand-tokens.json',JSON.stringify({name:$('name').value,tagline:$('tag').value,colors:Object.fromEntries(['primary','secondary','accent','surface','text'].map((k,i)=>[k,palette[i]])),font:$('font').value},null,2),'application/json');$('css').onclick=()=>download('brand-tokens.css',':root {\n'+['primary','secondary','accent','surface','text'].map((k,i)=>'  --brand-'+k+': '+palette[i]+';').join('\n')+'\n  --brand-font: '+$('font').value+';\n}\n','text/css');update()
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>BrandKit Studio: brand books and design tokens</title>
+<meta name="description" content="Choose colours and typefaces, build a simple logo, and export a brand book as PDF, logos as SVG, and design tokens for code. Works offline.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141414'/%3E%3Cpath d='M9 24V15a7 7 0 0 1 14 0v9z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header><h1>BrandKit Studio</h1>
+  <button id="undo" type="button">Undo</button><button id="redo" type="button">Redo</button>
+  <button id="new" type="button">New</button><button id="open" type="button">Open</button><button id="save" type="button">Save project</button>
+  <button id="zip" type="button">Download all files</button><button id="pdf" type="button" class="main">Download PDF</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</header>
+<div class="work">
+  <section class="panel" aria-label="Brand editor">
+    <div class="tabs" role="tablist" aria-label="Editor sections">
+      <button role="tab" id="tab-brand" aria-controls="p-brand">Brand</button><button role="tab" id="tab-color" aria-controls="p-color">Colour</button><button role="tab" id="tab-type" aria-controls="p-type">Type</button><button role="tab" id="tab-book" aria-controls="p-book">Book</button><button role="tab" id="tab-tokens" aria-controls="p-tokens">Tokens</button>
+    </div>
+    <div class="body">
+      <div role="tabpanel" id="p-brand" aria-labelledby="tab-brand">
+        <label for="name">Brand name</label><input id="name" data-path="name">
+        <label for="tagline">Tagline</label><input id="tagline" data-path="tagline">
+        <div id="glyphs" class="warnbox" hidden></div>
+        <h2>Symbol</h2><div class="shapes" id="shapes" role="group" aria-label="Symbol shape"></div>
+        <label for="letters">Letters in the symbol (up to 3)</label><input id="letters" data-path="mark.letters">
+        <h2>Logo files</h2>
+        <div class="two"><div><label for="logo-kind">Version</label><select id="logo-kind"><option value="full">Symbol and name</option><option value="mark">Symbol</option><option value="name">Name</option></select></div>
+        <div><label for="logo-scheme">Colour</label><select id="logo-scheme"></select></div></div>
+        <div class="row"><button id="logo-svg" type="button">Download SVG</button></div>
+        <p class="note">Text is converted to outlines, so the logo looks the same everywhere.</p>
+      </div>
+      <div role="tabpanel" id="p-color" aria-labelledby="tab-color" hidden>
+        <h2>Palette</h2><div id="roles"></div>
+        <div class="two"><div><label for="harmony">Harmony</label><select id="harmony"></select></div></div>
+        <div class="row"><button id="generate" type="button">Generate from Primary</button></div>
+        <p class="note">Locked colours stay as they are.</p>
+        <h2>Contrast</h2><div id="pairs"></div>
+      </div>
+      <div role="tabpanel" id="p-type" aria-labelledby="tab-type" hidden>
+        <label for="heading">Heading typeface</label><select id="heading" data-path="type.heading"></select>
+        <label for="headingWeight">Heading weight</label><select id="headingWeight" data-path="type.headingWeight" data-number><option value="400">Regular</option><option value="700">Bold</option></select>
+        <label for="body">Body typeface</label><select id="body" data-path="type.body"></select>
+        <div class="two"><div><label for="base">Base size, px</label><input id="base" type="number" min="12" max="24" step="1" data-path="type.base" data-number></div>
+        <div><label for="lineHeight">Body line height</label><input id="lineHeight" type="number" min="1.2" max="2" step="0.05" data-path="type.lineHeight" data-number></div></div>
+        <label for="ratio">Scale</label><select id="ratio" data-path="type.ratio" data-number></select>
+        <p class="note">All typefaces are open source (SIL OFL), cover Latin and Cyrillic, and are embedded in the PDF.</p>
+      </div>
+      <div role="tabpanel" id="p-book" aria-labelledby="tab-book" hidden>
+        <h2>Pages</h2><ul class="pages" id="pages"></ul>
+        <h2>Text</h2>
+        <label for="story">Story</label><textarea id="story" data-path="book.story"></textarea>
+        <label for="voice">Voice, one per line as “Word: explanation”</label><textarea id="voice" data-path="book.voice"></textarea>
+        <label for="logoNote">Logo use</label><textarea id="logoNote" data-path="book.logoNote"></textarea>
+        <label for="dos">Do, one per line</label><textarea id="dos" data-path="book.dos"></textarea>
+        <label for="donts">Don’t, one per line</label><textarea id="donts" data-path="book.donts"></textarea>
+      </div>
+      <div role="tabpanel" id="p-tokens" aria-labelledby="tab-tokens" hidden>
+        <div class="two"><div><label for="space">Spacing step, px</label><input id="space" type="number" min="2" max="12" step="1" data-path="space" data-number></div>
+        <div><label for="radius">Corner radius, px</label><input id="radius" type="number" min="0" max="40" step="1" data-path="radius" data-number></div></div>
+        <label for="format">Format</label><select id="format"><option value="css">CSS variables</option><option value="tailwind">Tailwind CSS 4 theme</option><option value="json">Design Tokens (W3C format, JSON)</option></select>
+        <div class="row"><button id="tokens-copy" type="button">Copy</button><button id="tokens-save" type="button">Download</button></div>
+        <pre id="tokens" tabindex="0" role="region" aria-label="Token file"></pre>
+      </div>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+  <main class="stage">
+    <div class="bar"><label>View as <select id="vision"><option value="">typical colour vision</option><option value="protan">protanopia (no red cones)</option><option value="deutan">deuteranopia (no green cones)</option><option value="tritan">tritanopia (no blue cones)</option></select></label><button id="overview" type="button" aria-pressed="false">Show all pages small</button></div>
+    <div id="sheets"></div>
+  </main>
+</div>
+<svg width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <filter id="protan" color-interpolation-filters="linearRGB"><feColorMatrix values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+  <filter id="deutan" color-interpolation-filters="linearRGB"><feColorMatrix values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
+  <filter id="tritan" color-interpolation-filters="linearRGB"><feColorMatrix values="1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"/></filter>
+</defs></svg>
+<script src="vendor/opentype.min.js"></script><script src="js/color.js"></script><script src="js/model.js"></script><script src="js/tokens.js"></script><script src="js/fonts.js"></script><script src="js/logo.js"></script><script src="js/book.js"></script><script src="js/zip.js"></script><script src="js/app.js"></script>
+</body>
+</html>
