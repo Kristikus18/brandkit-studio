@@ -13,7 +13,13 @@
     return loading[id];
   }
   const get = (id, weight) => parsed[id][weight === 400 ? 400 : 700];
-  const width = (id, weight, text, size, kerning) => get(id, weight).getAdvanceWidth(text, size, { kerning: !!kerning });
+  // Widths grow in proportion to the size, so one measurement per text is enough while a paragraph is being fitted.
+  let measured = new Map();
+  function width(id, weight, text, size, kerning) {
+    const key = `${id} ${weight} ${kerning ? 1 : 0} ${text}`; let w = measured.get(key);
+    if (w === undefined) { if (measured.size > 20000) measured = new Map(); w = get(id, weight).getAdvanceWidth(text, 1000, { kerning: !!kerning }) / 1000; measured.set(key, w); }
+    return w * size;
+  }
   /** Path commands [type, ...numbers] with y pointing down. */
   function outline(id, weight, text, x, y, size, kerning) {
     return get(id, weight).getPath(text, x, y, size, { kerning: !!kerning }).commands.map((c) => (c.type === 'Z' ? ['Z'] : c.type === 'Q' ? ['Q', c.x1, c.y1, c.x, c.y] : c.type === 'C' ? ['C', c.x1, c.y1, c.x2, c.y2, c.x, c.y] : [c.type, c.x, c.y]));
@@ -26,10 +32,15 @@
     for (const para of text.split('\n')) {
       let line = '';
       for (let word of para.split(/\s+/)) {
-        const fits = (s) => width(id, weight, s, size) <= max;
+        const most = Math.ceil(max / (size * 0.2)); // no real text is narrower; saves measuring very long words
+        const fits = (s) => s.length <= most && width(id, weight, s, size) <= max;
         if (fits(line ? line + ' ' + word : word)) { line = line ? line + ' ' + word : word; continue; }
         if (line) lines.push(line);
-        while (!fits(word)) { let n = word.length - 1; while (n > 1 && !fits(word.slice(0, n))) n--; if (n < 1) break; lines.push(word.slice(0, n)); word = word.slice(n); if (word.length <= 1) break; }
+        while (word.length > 1 && !fits(word)) { // longer than a line: binary search for the longest part that fits
+          let lo = 1, hi = Math.min(word.length - 1, most);
+          while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fits(word.slice(0, mid))) lo = mid; else hi = mid - 1; }
+          lines.push(word.slice(0, lo)); word = word.slice(lo);
+        }
         line = word;
       }
       lines.push(line);
